@@ -1,0 +1,65 @@
+@model QueryPage
+@{
+    ViewData["Title"] = "Query Management";
+    var query = Model.Queries[Model.Selected];
+}
+<header class="page-head">
+    <div>
+        <h1>Query Management</h1>
+        <p>Run predefined reports across related tables.</p>
+    </div>
+</header>
+<div class="query-layout">
+    <nav class="card query-list" aria-label="Available SQL reports">
+        @for (int i = 0; i < Model.Queries.Length; i++)
+        {
+            <a class="query-choice @(i == Model.Selected ? "active" : "")" asp-action="Index" asp-route-query="@i"
+               aria-current="@(i == Model.Selected ? "page" : null)">@Model.Queries[i].Title</a>
+        }
+    </nav>
+    <section class="card">
+        <div class="query-content">
+            <div class="query-title">
+                <h2>@query.Title</h2>
+                <a class="btn btn-primary" asp-action="Index" asp-route-query="@Model.Selected" asp-route-run="true">Run query</a>
+            </div>
+            <pre class="sql"><code>@query.Sql</code></pre>
+            @if (Model.Error != null)
+            {
+                <div class="notice error" role="alert">@Model.Error</div>
+            }
+        </div>
+        @if (Model.Results is DataTable result)
+        {
+            <div class="section-bar"><h2>Results</h2><span>@result.Rows.Count rows</span></div>
+            @if (result.Rows.Count == 0)
+            {
+                <p class="empty">The query returned no rows.</p>
+            }
+            else
+            {
+                <div class="table-wrap" tabindex="0" aria-label="Query results">
+                    <table>
+                        <thead><tr>
+                            @foreach (DataColumn column in result.Columns)
+                            {
+                                <th scope="col">@column.ColumnName.Replace('_', ' ')</th>
+                            }
+                        </tr></thead>
+                        <tbody>
+                            @foreach (DataRow row in result.Rows)
+                            {
+                                <tr>
+                                    @foreach (object? cell in row.ItemArray)
+                                    {
+                                        <td>@(cell is null or DBNull ? "—" : RecordPage.Format(cell))</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </section>
+</div>

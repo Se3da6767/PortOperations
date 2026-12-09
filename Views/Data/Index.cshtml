@@ -1,0 +1,113 @@
+@model RecordPage
+@{
+    ViewData["Title"] = "Data Management";
+    var columns = Model.Table.Columns;
+    var entity = Model.Table.Name;
+    var keyColumns = columns.Where(c => c.Key).ToArray();
+    string RecordLink(DataRow row, string mode) =>
+        Url.Action("Index", "Data", new { entity, mode }) + "&" +
+        string.Join("&", keyColumns.Select(c => "key=" + Uri.EscapeDataString(RecordPage.Format(row[c.Name]))));
+}
+<header class="page-head">
+    <div>
+        <h1>Data Management</h1>
+        <p>Find and manage the records that support port operations.</p>
+    </div>
+    <div class="toolbar">
+        <form method="get" asp-action="Index" class="search">
+            <input type="hidden" name="entity" value="@entity" />
+            <input type="search" name="search" value="@Model.Search" maxlength="100" aria-label="Search @Model.Table.Title" placeholder="Search current table" />
+            <button class="btn btn-small" type="submit">Search</button>
+        </form>
+        @if (Model.Records != null)
+        {
+            <a class="btn btn-primary" asp-action="Index" asp-route-entity="@entity" asp-route-mode="add">Add record</a>
+        }
+    </div>
+</header>
+
+<nav class="entity-tabs" aria-label="Database tables">
+    @foreach (var table in Catalog.Tables.Take(8))
+    {
+        <a class="entity-tab @(table.Name == entity ? "active" : "")" asp-action="Index" asp-route-entity="@table.Name" aria-current="@(table.Name == entity ? "page" : null)">@table.Title</a>
+    }
+</nav>
+<nav class="entity-tabs related-tabs" aria-label="Related records">
+    @foreach (var table in Catalog.Tables.Skip(8))
+    {
+        <a class="entity-tab @(table.Name == entity ? "active" : "")" asp-action="Index" asp-route-entity="@table.Name" aria-current="@(table.Name == entity ? "page" : null)">@table.Title</a>
+    }
+</nav>
+
+@if (TempData["Notice"] is string notice)
+{
+    <div class="notice success" role="status">@notice</div>
+}
+@if (Model.Error != null)
+{
+    <div class="notice error" role="alert">@Model.Error</div>
+}
+@if (Model.Mode != null)
+{
+    <partial name="_RecordForm" model="Model" />
+}
+
+<section class="card" aria-labelledby="record-title">
+    <div class="section-bar">
+        <h2 id="record-title">@Model.Table.Title</h2>
+        @if (Model.Records != null)
+        {
+            <span>@Model.Records.Rows.Count records</span>
+        }
+    </div>
+    @if (Model.Records is DataTable records && records.Rows.Count > 0)
+    {
+        <div class="table-wrap" tabindex="0" aria-label="@Model.Table.Title results">
+            <table>
+                <thead><tr>
+                    @foreach (var column in columns)
+                    {
+                        <th scope="col">@column.Label</th>
+                    }
+                    @if (entity == "CrewMembers" || entity is "Suppliers" or "Importers")
+                    {
+                        <th scope="col">@(entity == "CrewMembers" ? "Age" : "Total customs fees")</th>
+                    }
+                    <th scope="col">Actions</th>
+                </tr></thead>
+                <tbody>
+                    @foreach (DataRow row in records.Rows)
+                    {
+                        <tr>
+                            @foreach (var column in columns)
+                            {
+                                string display = RecordPage.Format(row[column.Name]);
+                                if (column.Type is System.Data.SqlDbType.DateTime2) display = display.Replace('T', ' ');
+                                <td class="@(column.Key ? "id" : null)">@(display.Length == 0 ? "—" : display)</td>
+                            }
+                            @if (entity == "CrewMembers")
+                            {
+                                <td>@RecordPage.Age(row["birth_date"])</td>
+                            }
+                            @if (entity is "Suppliers" or "Importers")
+                            {
+                                <td>@RecordPage.Format(row["total_customs_fee"])</td>
+                            }
+                            <td class="row-actions">
+                                @if (columns.Any(c => !c.Key))
+                                {
+                                    <a class="btn btn-small" href="@RecordLink(row, "edit")">Edit</a>
+                                }
+                                <a class="btn btn-small btn-danger" href="@RecordLink(row, "delete")">Delete</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <p class="empty">@(Model.Records == null ? "Records are unavailable." : "No matching records.")</p>
+    }
+</section>

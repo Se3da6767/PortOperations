@@ -1,0 +1,96 @@
+@model RecordPage
+@{
+    string entity = Model.Table.Name;
+    bool add = Model.Mode == "add";
+    bool edit = Model.Mode == "edit";
+    string actionLabel = Model.Mode == "delete" ? "Delete" : add ? "Add" : "Edit";
+    string? deleteNote = entity switch
+    {
+        "Containers" => "This also deletes the container’s handling records.",
+        "CrewMembers" => "This also deletes the crew member’s dependents and phone numbers.",
+        "Suppliers" or "Importers" => "Associated phone records are deleted. A party linked to a container cannot be deleted.",
+        _ => null
+    };
+    var fields = Model.Table.Columns.ToList();
+    if (add && entity == "Containers")
+    {
+        fields.Add(new("staff_ID", "Handling staff ID", SqlDbType.Int, false, true, 0, "PortStaff"));
+        fields.Add(new("handling_date", "Handling date and time", SqlDbType.DateTime2, false, true, 0, null));
+        fields.Add(new("handling_status", "Handling status", SqlDbType.VarChar, false, true, 100, null));
+    }
+    if (add && entity is ("CrewMembers" or "Suppliers" or "Importers"))
+    {
+        fields.Add(new("phone_number", "Phone number", SqlDbType.VarChar, false, entity == "CrewMembers", 30, null));
+    }
+    if (edit && entity == "Vessels")
+    {
+        fields.Add(new("linked_container_ID", "Linked container ID", SqlDbType.Int, false, false, 0, "Containers"));
+        fields.Add(new("container_weight", "New container weight", SqlDbType.Decimal, false, false, 0, null));
+        fields.Add(new("customs_fee", "New customs fee", SqlDbType.Decimal, false, false, 0, null));
+        fields.Add(new("handling_status", "New status for all handling records on this container", SqlDbType.VarChar, false, false, 100, null));
+    }
+}
+<section class="card editor" aria-labelledby="editor-title">
+    <div class="section-bar"><h2 id="editor-title">@actionLabel record · @Model.Table.Title</h2></div>
+    <form method="post" asp-action="Save" class="editor-body">
+        <input type="hidden" name="entity" value="@entity" />
+        <input type="hidden" name="mode" value="@Model.Mode" />
+
+        @if (add && entity == "Containers")
+        {
+            <p class="form-note">The container and its first handling record are saved together.</p>
+        }
+        @if (edit && entity == "Vessels")
+        {
+            <p class="form-note">To also update cargo or handling, enter a linked container ID and the desired changes. Leave those fields blank to edit only the vessel.</p>
+        }
+        @if (!add && !edit)
+        {
+            <p class="form-note">Confirm deletion of the record identified below. @deleteNote</p>
+        }
+
+        <div class="form-grid">
+            @foreach (var field in fields)
+            {
+                string value = Model.Values.GetValueOrDefault(field.Name) ?? "";
+                if (!add && !edit && !field.Key) continue;
+                string inputType = field.Type switch
+                {
+                    SqlDbType.Int or SqlDbType.Decimal => "number",
+                    SqlDbType.Date => "date",
+                    SqlDbType.DateTime2 => "datetime-local",
+                    _ => "text"
+                };
+                <div class="field">
+                    <label for="field-@field.Name">@field.Label</label>
+                    @if (field.Key && !add)
+                    {
+                        <input type="hidden" name="values[@field.Name]" value="@value" />
+                        <input class="input" id="field-@field.Name" value="@value" readonly />
+                    }
+                    else if (Model.Choices.TryGetValue(field.Name, out var options))
+                    {
+                        <select class="select" id="field-@field.Name" name="values[@field.Name]" required="@field.Required">
+                            <option value="">@(field.Required ? "Select a record" : "None")</option>
+                            @foreach (string option in options)
+                            {
+                                string id = option.Split(' ')[0];
+                                <option value="@id" selected="@(id == value)">@option</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <input class="input" id="field-@field.Name" type="@inputType" name="values[@field.Name]" value="@value"
+                               required="@field.Required" maxlength="@(field.Length > 0 ? field.Length : (int?)null)"
+                               step="@(field.Type == SqlDbType.Decimal ? "0.01" : field.Type == SqlDbType.DateTime2 ? "1" : null)" />
+                    }
+                </div>
+            }
+        </div>
+        <div class="modal-actions">
+            <a class="btn" asp-action="Index" asp-route-entity="@entity">Cancel</a>
+            <button class="btn @(add || edit ? "btn-primary" : "btn-danger")" type="submit">@(add || edit ? "Save record" : "Delete record")</button>
+        </div>
+    </form>
+</section>

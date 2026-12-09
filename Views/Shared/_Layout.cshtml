@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · Port Management</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <aside class="sidebar">
+        <div>
+            <a class="brand" asp-controller="Data" asp-action="Index"><span class="brand-mark" aria-hidden="true">⚓</span> Port Management</a>
+            <nav class="nav" aria-label="Main navigation">
+                <a asp-controller="Data" asp-action="Index" aria-current="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Data" ? "page" : null)">Data Management</a>
+                <a asp-controller="Queries" asp-action="Index" aria-current="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Queries" ? "page" : null)">Query Management</a>
+            </nav>
+        </div>
+        <div class="sidebar-note">Maritime Shipping &amp; Port Operations</div>
+    </aside>
+    <main class="workspace">
+        @RenderBody()
+    </main>
+</body>
+</html>
